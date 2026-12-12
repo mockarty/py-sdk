@@ -317,6 +317,8 @@ class LoadTest:
         params = "{" + ", ".join(params_parts) + "}" if params_parts else None
 
         method = req.method.lower()
+        if method == "delete":
+            method = "del"  # k6/http exports del for the DELETE verb.
         out: list[str] = []
         if req.body is None:
             if params:

@@ -185,3 +185,17 @@ def test_per_endpoint_checks_replace_default():
 def test_check_before_any_request_is_noop():
     script = LoadTest("t").target("http://x").check("x", "true").expect_status(200).to_k6_script()
     assert "check(r, { 'status < 400'" in script
+
+
+def test_delete_uses_k6_del():
+    profile = (
+        LoadTest("cart")
+        .target("http://127.0.0.1:8080")
+        .delete("/cart/1")
+        .request("DELETE", "/cart/2", headers={"X-Test-Case": "alpha"})
+    )
+    script = profile.to_k6_script()
+    assert script.count("http.del(") == 2
+    assert "http.delete(" not in script
+    assert "'X-Test-Case': 'alpha'" in script
+    assert profile.to_perf_config()["script"] == script
