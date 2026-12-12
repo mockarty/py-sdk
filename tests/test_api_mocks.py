@@ -417,10 +417,10 @@ class TestMockAPIBatch:
     @respx.mock
     def test_batch_create(self, client: MockartyClient) -> None:
         respx.post("http://localhost:5770/api/v1/mocks").mock(
-            return_value=httpx.Response(
-                200,
-                json={"overwritten": False, "mock": {"id": "batch-mock"}},
-            )
+            side_effect=[
+                httpx.Response(200, json={"overwritten": False, "mock": {"id": "b1"}}),
+                httpx.Response(201, json={"success": True, "id": "b2"}),
+            ]
         )
 
         results = client.mocks.batch_create([

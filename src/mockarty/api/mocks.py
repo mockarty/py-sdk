@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from mockarty.api._base import AsyncAPIBase, SyncAPIBase
+from mockarty.errors import MockartyError
 from mockarty.models.common import MockLogs, Page, RequestLog
 from mockarty.models.mock import (
     Mock,
@@ -121,6 +122,21 @@ def _unwrap_meta(data: Any) -> Any:
     return out
 
 
+def _confirmed_item(
+    requested: Mock | dict[str, Any], result: SaveMockResponse
+) -> SaveMockResponse:
+    expected = requested.get("id") if isinstance(requested, dict) else requested.id
+    received = result.mock.id or result.id
+    if (
+        not received
+        or (expected and received != expected)
+        or (result.id and result.id != received)
+        or ("success" in result.model_fields_set and not result.success)
+    ):
+        raise MockartyError("Mock save was not confirmed. Check saved IDs before retrying.")
+    return result
+
+
 class MockAPI(SyncAPIBase):
     """Synchronous Mock API resource."""
 
@@ -228,10 +244,10 @@ class MockAPI(SyncAPIBase):
     def batch_create(
         self, mocks: list[Mock | dict[str, Any]]
     ) -> list[SaveMockResponse]:
-        """Create multiple mocks in a single request."""
+        """Create mocks in order. Stop on the first unconfirmed save."""
         results: list[SaveMockResponse] = []
         for mock in mocks:
-            results.append(self.create(mock))
+            results.append(_confirmed_item(mock, self.create(mock)))
         return results
 
     def batch_delete(self, ids: list[str]) -> None:
@@ -446,10 +462,10 @@ class AsyncMockAPI(AsyncAPIBase):
     async def batch_create(
         self, mocks: list[Mock | dict[str, Any]]
     ) -> list[SaveMockResponse]:
-        """Create multiple mocks."""
+        """Create mocks in order. Stop on the first unconfirmed save."""
         results: list[SaveMockResponse] = []
         for mock in mocks:
-            results.append(await self.create(mock))
+            results.append(_confirmed_item(mock, await self.create(mock)))
         return results
 
     async def batch_delete(self, ids: list[str]) -> None:
