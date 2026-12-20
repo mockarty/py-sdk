@@ -213,11 +213,7 @@ class TestMockAPIList:
 
     @respx.mock
     def test_list_decodes_canonical_wire_shape(self, client: MockartyClient) -> None:
-        """Server's actual envelope is `{mocks, count, limit, message}`.
-        Surfaced 2026-05-17 by sibling-instance hunt — the SDK was
-        binding `{items, total}` which the server never emits, so
-        Mocks.list() silently returned empty Pages.
-        """
+        """Count remains the fallback when an older server omits total."""
         respx.get("http://localhost:5770/api/v1/mocks").mock(
             return_value=httpx.Response(
                 200,
@@ -232,8 +228,31 @@ class TestMockAPIList:
         page = client.mocks.list(limit=50)
         assert len(page.items) == 2
         assert page.items[0].id == "m1"
-        assert page.total == 42  # canonical `count`, not len(mocks)
+        assert page.total == 42  # count fallback, not len(mocks)
         assert page.limit == 50
+
+    @pytest.mark.parametrize("offset", [0, 3])
+    @respx.mock
+    def test_list_preserves_total_beyond_current_page(
+        self, client: MockartyClient, offset: int
+    ) -> None:
+        items = [{"id": "m1"}] if offset == 0 else []
+        respx.get("http://localhost:5770/api/v1/mocks").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "mocks": items,
+                    "count": len(items),
+                    "total": 3,
+                    "limit": 1,
+                    "offset": offset,
+                },
+            )
+        )
+        page = client.mocks.list(limit=1, offset=offset)
+        assert page.total == 3
+        assert len(page.items) == len(items)
+        assert page.offset == offset
 
     @respx.mock
     def test_list_empty_canonical_envelope(self, client: MockartyClient) -> None:

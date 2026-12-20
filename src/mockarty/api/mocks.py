@@ -70,8 +70,9 @@ def _parse_version_envelope(
 def _decode_mock_list(data: Any, offset: int, limit: int) -> Page[Mock]:
     """Decode the GET /api/v1/mocks response into a Page[Mock].
 
-    Wire shape (admin node):
-        {"mocks": [...], "count": N, "limit": N, "message": "..."}
+    The current server and standalone CLI return count for this page
+    and total for the entire filtered collection. Older servers only
+    include count.
 
     Older drafts of the API emitted ``{"items": [...], "total": N}`` —
     we still accept that shape so a downgraded server keeps working.
@@ -90,9 +91,11 @@ def _decode_mock_list(data: Any, offset: int, limit: int) -> Page[Mock]:
         if items is None:
             items = data.get("items") or []
         mocks = [Mock.model_validate(_unwrap_meta(m)) for m in items]
-        total = data.get("count")
+        total = data.get("total")
         if total is None:
-            total = data.get("total", len(mocks))
+            total = data.get("count")
+        if total is None:
+            total = len(mocks)
         return Page[Mock](
             items=mocks,
             total=total,
