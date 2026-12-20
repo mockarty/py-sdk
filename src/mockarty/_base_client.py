@@ -131,14 +131,18 @@ def _comment_capture_metadata(response: httpx.Response) -> dict[str, str]:
 def raise_for_status(response: httpx.Response) -> None:
     """Inspect an httpx response and raise the appropriate SDK exception.
 
-    Parses the uniform error envelope emitted by Mockarty::
+    Parses the two error envelopes emitted by Mockarty::
 
         {"error": "human message", "code": "not_found", "request_id": "..."}
+        {"error": {"code": "approval_requires_human", "message": "...", ...}}
 
-    When the ``code`` field is present it drives exception dispatch; otherwise
-    the HTTP status is used as a fallback. ``request_id`` from the body wins
-    over the ``X-Request-Id`` header (both should match, but the body is the
-    canonical source in the new envelope).
+    The nested shape is answered by approval gates (for example an API-key
+    mission approve call); its ``code``, ``message``, ``request_id``, ``reason``
+    and ``runId`` are read from inside ``error``, with the top-level fields as
+    fallback. When the ``code`` field is present it drives exception dispatch;
+    otherwise the HTTP status is used as a fallback. ``request_id`` from the
+    body wins over the ``X-Request-Id`` header (both should match, but the
+    body is the canonical source in the new envelope).
     """
     if response.is_success:
         return
@@ -151,24 +155,50 @@ def raise_for_status(response: httpx.Response) -> None:
     message: str
     capture_metadata = _comment_capture_metadata(response)
 
-    # Try to parse the JSON error envelope. Fall back to raw text if the body
-    # is not JSON or is empty (old servers, transport-level errors).
+    # Try to parse the JSON error envelope. Two shapes are emitted: the flat
+    # {"error": "...", "code": "..."} and the nested
+    # {"error": {"code": "...", "message": "...", ...}} used by approval gates.
+    # Fall back to raw text if the body is not JSON or is empty (old servers,
+    # transport-level errors).
     try:
         body = response.json()
         if isinstance(body, dict):
-            message = body.get("error") or body.get("message") or response.text
-            raw_reason = body.get("reason")
-            if isinstance(raw_reason, str) and raw_reason:
-                reason = raw_reason
-            raw_run_id = body.get("runId")
-            if isinstance(raw_run_id, str) and raw_run_id:
-                run_id = raw_run_id
-            raw_code = body.get("code")
-            if isinstance(raw_code, str) and raw_code:
-                code = raw_code
-            body_req_id = body.get("request_id")
-            if isinstance(body_req_id, str) and body_req_id:
-                request_id = body_req_id
+            raw_error = body.get("error")
+            nested = raw_error if isinstance(raw_error, dict) else None
+            sources = (nested, body) if nested is not None else (body,)
+            message: str | None = None
+            if nested is not None:
+                nested_message = nested.get("message")
+                if isinstance(nested_message, str) and nested_message:
+                    message = nested_message
+            elif isinstance(raw_error, str) and raw_error:
+                message = raw_error
+            if message is None:
+                legacy = body.get("message")
+                if isinstance(legacy, str) and legacy:
+                    message = legacy
+            if message is None:
+                message = response.text or f"HTTP {status}"
+            body_request_id: str | None = None
+            for source in sources:
+                if code is None:
+                    raw_code = source.get("code")
+                    if isinstance(raw_code, str) and raw_code:
+                        code = raw_code
+                if reason is None:
+                    raw_reason = source.get("reason")
+                    if isinstance(raw_reason, str) and raw_reason:
+                        reason = raw_reason
+                if run_id is None:
+                    raw_run_id = source.get("runId")
+                    if isinstance(raw_run_id, str) and raw_run_id:
+                        run_id = raw_run_id
+                if body_request_id is None:
+                    raw_req_id = source.get("request_id")
+                    if isinstance(raw_req_id, str) and raw_req_id:
+                        body_request_id = raw_req_id
+            if body_request_id is not None:
+                request_id = body_request_id
         else:
             message = response.text or f"HTTP {status}"
     except Exception:

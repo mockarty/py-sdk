@@ -3,13 +3,17 @@
 
 """Exception hierarchy for Mockarty SDK.
 
-The Mockarty server emits a uniform JSON envelope for every error:
+The Mockarty server emits one of two JSON envelopes for an error:
 
     {"error": "human message", "code": "not_found", "request_id": "..."}
+    {"error": {"code": "approval_requires_human", "message": "...", ...}}
 
-The ``code`` field is the stable, machine-readable identifier for the error
-category and should be preferred over HTTP status codes when branching on
-errors. See ``internal/errors.Kind`` in the server source for the full list.
+The nested shape is used by approval gates (for example a mission approve
+call refused to an API key). Both shapes populate ``status_code``, ``code``
+and ``message``. The ``code`` field is the stable, machine-readable identifier
+for the error category and should be preferred over HTTP status codes when
+branching on errors. See ``internal/errors.Kind`` in the server source for the
+full list.
 """
 
 from __future__ import annotations
@@ -24,10 +28,13 @@ class MockartyAPIError(MockartyError):
 
     Attributes:
         status_code: HTTP status code (e.g. 404).
-        message: Sanitized human-readable message from the server. Never
-            contains SQL, stack traces, or internal paths.
-        code: Stable machine-readable error identifier (e.g. ``"not_found"``).
-            Empty when talking to an older server without the code field.
+        message: Sanitized human-readable message from the server, read from
+            either the flat ``error`` string or the nested ``error.message``.
+            Never contains SQL, stack traces, or internal paths.
+        code: Stable machine-readable error identifier (e.g. ``"not_found"``
+            or ``"approval_requires_human"``). Read from either the flat
+            ``code`` field or the nested ``error.code``. Empty when talking to an
+            older server without the code field.
         request_id: Server-side correlation ID. Include it in bug reports.
         reason: Specific operation failure identifier, when supplied.
         run_id: Already saved launch ID. Inspect it before launching again.

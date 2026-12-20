@@ -95,6 +95,14 @@ class CoderDeliveryAPI(SyncAPIBase):
         return self._request("GET", _mission_path(mission_id), params={"namespace": self._namespace}).json()
 
     def approve_mission(self, mission_id: str, approve: bool) -> dict:
+        """Record an approval decision for a coder delivery mission.
+
+        The server's approval gate is a person's decision. An API-key client is
+        a programmatic credential and always receives HTTP 403 with code
+        ``approval_requires_human`` (``MockartyForbiddenError``): nothing is
+        read, reserved or changed. The call signature is unchanged; let a
+        person with the approve permission decide in the UI.
+        """
         return self._request("POST", _mission_path(mission_id) + "/approve", params={"namespace": self._namespace}, json={"approve": approve}).json()
 
     def add_to_mission(self, mission_id: str, request: dict) -> dict:
@@ -149,6 +157,12 @@ class AsyncCoderDeliveryAPI(AsyncAPIBase):
         return (await self._request("GET", _mission_path(mission_id), params={"namespace": self._namespace})).json()
 
     async def approve_mission(self, mission_id: str, approve: bool) -> dict:
+        """Async twin of :meth:`approve_mission`.
+
+        An API-key client is a programmatic credential and always receives HTTP
+        403 with code ``approval_requires_human`` (``MockartyForbiddenError``):
+        nothing is read, reserved or changed; a person decides in the UI.
+        """
         return (await self._request("POST", _mission_path(mission_id) + "/approve", params={"namespace": self._namespace}, json={"approve": approve})).json()
 
     async def add_to_mission(self, mission_id: str, request: dict) -> dict:
