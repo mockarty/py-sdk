@@ -371,24 +371,32 @@ steps. Use a unique `MOCKARTY_CASE_NAME` if source cases share a title.
 
 ## pytest Integration
 
-Install the test extras:
+Use a disposable Space with write access. For a local CLI instance started with `mockarty-cli serve` on port 8080, use a clean shell without account credentials and set `MOCKARTY_BASE_URL=http://127.0.0.1:8080`.
+
+Install the test extras. The pytest plugin registers both fixtures automatically. Save the example as `test_sample.py`.
 
 ```bash
-pip install mockarty[test]
+python -m pip install 'mockarty[test]==0.4.0rc1'
+python -m pytest test_sample.py
 ```
 
-Use the provided fixtures in your tests:
-
 ```python
-# conftest.py
-pytest_plugins = ["mockarty.testing.fixtures"]
+from uuid import uuid4
 
-# test_example.py
-def test_create_mock(mock_cleanup):
-    from mockarty import MockBuilder
-    mock = MockBuilder.http("/test", "GET").respond(200, body="ok").build()
+from mockarty import MockBuilder
+
+
+def test_create_mock(mockarty_client, mock_cleanup):
+    mock_id = "smoke-" + uuid4().hex
+    mock = (
+        MockBuilder.http("/sample/" + mock_id, "GET")
+        .id(mock_id)
+        .namespace(mockarty_client.namespace)
+        .respond(200, body={"ok": True})
+        .build()
+    )
     created = mock_cleanup(mock)
-    assert created.id is not None
+    assert mockarty_client.mocks.get(created.id).id == mock_id
 ```
 
 ### Move a Test IT style pytest case to Mockarty
