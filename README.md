@@ -57,6 +57,12 @@ page = client.mocks.list(namespace="sandbox", limit=10)
 for m in page.items:
     print(f"  {m.id}")
 
+# PATCH applies tags only — anything else (response, conditions) is ignored by
+# the server and comes back unchanged as "No updates applied".
+tagged = client.mocks.patch("user-get", {"tags": ["auth", "smoke"]})
+# Use update() for a full replacement of any other field.
+replaced = client.mocks.update("user-get", mock)
+
 # Discover active plugin wire codecs and their Socket routing name.
 protocols = client.mocks.list_plugin_protocols(namespace="sandbox")
 print([item.server_name for item in protocols.protocols])

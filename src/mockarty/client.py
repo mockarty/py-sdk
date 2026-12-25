@@ -237,6 +237,7 @@ class MockartyClient:
         """
         self._namespace = value
         self._http.headers["X-Namespace"] = value
+        self._http.headers["X-Mockarty-Namespace"] = value
         for attr in self._API_RESOURCE_ATTRS:
             setattr(self, attr, None)
 

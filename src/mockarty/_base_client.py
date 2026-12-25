@@ -80,7 +80,12 @@ def build_headers(api_key: str | None, namespace: str) -> dict[str, str]:
     headers: dict[str, str] = {
         "Content-Type": "application/json",
         "Accept": "application/json",
+        # X-Namespace is the historical SDK header kept for older servers and
+        # tooling. The admin node resolves the request namespace from
+        # X-Mockarty-Namespace (requestNamespace / RequirePermission), so both
+        # are sent — otherwise a non-default client namespace was ignored.
         "X-Namespace": namespace,
+        "X-Mockarty-Namespace": namespace,
     }
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"

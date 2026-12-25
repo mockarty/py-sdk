@@ -69,6 +69,15 @@ class TestClientCreation:
         assert client.namespace == "staging"
         client.close()
 
+    @pytest.mark.asyncio
+    async def test_async_namespace_setter_refreshes_both_headers(self) -> None:
+        """The async setter updates both the legacy and canonical headers."""
+        async with AsyncMockartyClient() as client:
+            client.namespace = "async-ns"
+            assert client.namespace == "async-ns"
+            assert client._http.headers["X-Namespace"] == "async-ns"
+            assert client._http.headers["X-Mockarty-Namespace"] == "async-ns"
+
     def test_namespace_setter_invalidates_every_resource_cache(self) -> None:
         """Regression: changing ``client.namespace`` must reset every
         lazy-init API resource so subsequent property access rebuilds
@@ -96,8 +105,9 @@ class TestClientCreation:
                     f"{attr} survived namespace change — cache invalidation"
                     " is missing this slot"
                 )
-            # The X-Namespace header reflects the new value too.
+            # Both namespace headers reflect the new value too.
             assert client._http.headers["X-Namespace"] == "renamed-ns"
+            assert client._http.headers["X-Mockarty-Namespace"] == "renamed-ns"
         finally:
             client.close()
 

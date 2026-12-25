@@ -312,6 +312,73 @@ class TestMockAPIUpdate:
         assert mock.id == "upd-1"
 
 
+class TestMockAPIPatch:
+    """Test partial mock updates against the admin envelope."""
+
+    @respx.mock
+    def test_patch_unwraps_mock_envelope(self, client: MockartyClient) -> None:
+        """The admin answers PATCH with {message, mock}; the SDK returns the mock."""
+        respx.patch("http://localhost:5770/api/v1/mocks/patch-1").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "message": "Mock patched successfully",
+                    "mock": {
+                        "id": "patch-1",
+                        "http": {"route": "/patched", "httpMethod": "GET"},
+                        "response": {"statusCode": 202},
+                    },
+                },
+            )
+        )
+
+        patched = client.mocks.patch("patch-1", {"response": {"statusCode": 202}})
+
+        assert patched.id == "patch-1"
+        assert patched.http is not None
+        assert patched.http.route == "/patched"
+        assert patched.response is not None
+        assert patched.response.status_code == 202
+
+    @respx.mock
+    def test_patch_no_updates_envelope_still_returns_mock(self, client: MockartyClient) -> None:
+        respx.patch("http://localhost:5770/api/v1/mocks/patch-2").mock(
+            return_value=httpx.Response(
+                200,
+                json={"message": "No updates applied", "mock": {"id": "patch-2"}},
+            )
+        )
+
+        unchanged = client.mocks.patch("patch-2", {"response": {"statusCode": 202}})
+
+        assert unchanged.id == "patch-2"
+
+    @respx.mock
+    async def test_async_patch_unwraps_mock_envelope(self) -> None:
+        from mockarty import AsyncMockartyClient
+
+        respx.patch("http://localhost:5770/api/v1/mocks/patch-async").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "message": "Mock patched successfully",
+                    "mock": {"id": "patch-async", "http": {"route": "/async-patched"}},
+                },
+            )
+        )
+        async with AsyncMockartyClient(
+            base_url="http://localhost:5770", api_key="mk_test_key_12345",
+            namespace="test-ns", timeout=5.0, max_retries=0,
+        ) as async_client:
+            patched = await async_client.mocks.patch(
+                "patch-async", {"response": {"statusCode": 202}}
+            )
+
+        assert patched.id == "patch-async"
+        assert patched.http is not None
+        assert patched.http.route == "/async-patched"
+
+
 class TestMockAPIDelete:
     """Test mock deletion."""
 
@@ -634,7 +701,7 @@ class TestRequestHeaders:
 
     @respx.mock
     def test_namespace_header_sent(self, client: MockartyClient) -> None:
-        """X-Namespace header is sent on API calls."""
+        """X-Namespace and the admin-canonical X-Mockarty-Namespace are sent."""
         route = respx.get("http://localhost:5770/health").mock(
             return_value=httpx.Response(200, json={"status": "ok"})
         )
@@ -642,6 +709,7 @@ class TestRequestHeaders:
 
         request = route.calls.last.request
         assert request.headers["X-Namespace"] == "test-ns"
+        assert request.headers["X-Mockarty-Namespace"] == "test-ns"
 
     @respx.mock
     def test_content_type_header_sent(self, client: MockartyClient) -> None:

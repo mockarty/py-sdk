@@ -125,6 +125,19 @@ def _unwrap_meta(data: Any) -> Any:
     return out
 
 
+def _unwrap_mock_envelope(data: Any) -> Any:
+    """Unwrap the PATCH /api/v1/mocks/{id} response envelope.
+
+    The admin answers PATCH with ``{"message": "...", "mock": {...}}`` — both for
+    an applied patch and for "No updates applied". Validating the envelope
+    directly produced an all-None Mock and silently dropped the patched rows.
+    A flat mock body is still accepted for older server builds.
+    """
+    if isinstance(data, dict) and isinstance(data.get("mock"), dict):
+        return _unwrap_meta(data["mock"])
+    return _unwrap_meta(data)
+
+
 def _confirmed_item(
     requested: Mock | dict[str, Any], result: SaveMockResponse
 ) -> SaveMockResponse:
@@ -205,7 +218,11 @@ class MockAPI(SyncAPIBase):
         return PluginProtocolCatalogue.model_validate(resp.json())
 
     def update(self, mock_id: str, mock: Mock | dict[str, Any]) -> Mock:
-        """Update a mock by re-creating it (full replacement)."""
+        """Update a mock by re-creating it (full replacement).
+
+        The admin's PATCH endpoint applies only ``tags``, so this is the call
+        that changes a mock's response, conditions, or any other field.
+        """
         # Mockarty uses POST /api/v1/mocks with the same ID to update
         if isinstance(mock, dict):
             mock["id"] = mock_id
@@ -220,9 +237,17 @@ class MockAPI(SyncAPIBase):
         return result.mock
 
     def patch(self, mock_id: str, patch: dict[str, Any]) -> Mock:
-        """Partially update a mock. Sends only changed fields."""
+        """Partially update a mock. Sends only changed fields.
+
+        Only ``tags`` is applied: the admin's PATCH handler binds the
+        ``{"tags": [...]}`` body and ignores every other field. A patch carrying
+        only ``response`` (e.g. a new ``statusCode``) is answered with HTTP 200
+        ``{"message": "No updates applied", "mock": {...}}`` and the unchanged
+        mock comes back — nothing is silently changed. Use :meth:`update` for a
+        full replacement.
+        """
         resp = self._request("PATCH", f"/api/v1/mocks/{mock_id}", json=patch)
-        return Mock.model_validate(_unwrap_meta(resp.json()))
+        return Mock.model_validate(_unwrap_mock_envelope(resp.json()))
 
     def delete(self, mock_id: str) -> None:
         """Soft-delete a mock by ID."""
@@ -426,7 +451,11 @@ class AsyncMockAPI(AsyncAPIBase):
         return PluginProtocolCatalogue.model_validate(resp.json())
 
     async def update(self, mock_id: str, mock: Mock | dict[str, Any]) -> Mock:
-        """Update a mock by re-creating it."""
+        """Update a mock by re-creating it (full replacement).
+
+        The admin's PATCH endpoint applies only ``tags``, so this is the call
+        that changes a mock's response, conditions, or any other field.
+        """
         if isinstance(mock, dict):
             mock["id"] = mock_id
         else:
@@ -440,9 +469,17 @@ class AsyncMockAPI(AsyncAPIBase):
         return result.mock
 
     async def patch(self, mock_id: str, patch: dict[str, Any]) -> Mock:
-        """Partially update a mock. Sends only changed fields."""
+        """Partially update a mock. Sends only changed fields.
+
+        Only ``tags`` is applied: the admin's PATCH handler binds the
+        ``{"tags": [...]}`` body and ignores every other field. A patch carrying
+        only ``response`` (e.g. a new ``statusCode``) is answered with HTTP 200
+        ``{"message": "No updates applied", "mock": {...}}`` and the unchanged
+        mock comes back — nothing is silently changed. Use :meth:`update` for a
+        full replacement.
+        """
         resp = await self._request("PATCH", f"/api/v1/mocks/{mock_id}", json=patch)
-        return Mock.model_validate(_unwrap_meta(resp.json()))
+        return Mock.model_validate(_unwrap_mock_envelope(resp.json()))
 
     async def delete(self, mock_id: str) -> None:
         """Soft-delete a mock by ID."""
