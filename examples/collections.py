@@ -36,6 +36,7 @@ def get_collection_details(client: MockartyClient, collection_id: str) -> None:
 def execute_collection(client: MockartyClient, collection_id: str) -> None:
     """Run all tests in a collection and report results."""
     print(f"Executing collection: {collection_id}")
+    # Pass run_against="mocks" to execute the tests against the collection's mocks.
     result = client.collections.execute(collection_id)
     print(f"  Status:  {result.status}")
     print(f"  Total:   {result.total_tests}")
@@ -54,6 +55,7 @@ def execute_multiple_collections(
 ) -> None:
     """Run tests from multiple collections in one request."""
     print(f"Executing {len(collection_ids)} collections together")
+    # Pass run_against="mocks" to execute the tests against the collections' mocks.
     result = client.collections.execute_multiple(collection_ids)
     print(f"  Status: {result.status}")
     print(f"  Total:  {result.total_tests}")

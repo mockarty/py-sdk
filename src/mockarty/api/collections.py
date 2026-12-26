@@ -17,6 +17,15 @@ def _collection_headers(body: Collection | dict) -> dict[str, str] | None:
     return {"X-Mockarty-Namespace": namespace, "X-Namespace": namespace}
 
 
+def _run_against(run_against: str | None) -> str | None:
+    """Validate the optional ``run_against`` execution mode."""
+    if run_against is not None and run_against != "mocks":
+        raise ValueError(
+            f"run_against must be 'mocks' or None, got {run_against!r}"
+        )
+    return run_against
+
+
 class CollectionAPI(SyncAPIBase):
     """Synchronous Collection API resource."""
 
@@ -36,19 +45,39 @@ class CollectionAPI(SyncAPIBase):
         resp = self._request("GET", f"/api/v1/api-tester/collections/{collection_id}")
         return Collection.model_validate(resp.json())
 
-    def execute(self, collection_id: str) -> TestRunResult:
-        """Execute all tests in a collection."""
+    def execute(
+        self, collection_id: str, *, run_against: str | None = None
+    ) -> TestRunResult:
+        """Execute all tests in a collection.
+
+        Pass ``run_against="mocks"`` to run the tests against the
+        collection's mocks only.
+        """
+        _run_against(run_against)
+        body = {"runAgainst": run_against} if run_against is not None else None
         resp = self._request(
-            "POST", f"/api/v1/api-tester/collections/{collection_id}/execute"
+            "POST",
+            f"/api/v1/api-tester/collections/{collection_id}/execute",
+            json=body,
         )
         return TestRunResult.model_validate(resp.json())
 
-    def execute_multiple(self, ids: list[str]) -> TestRunResult:
-        """Execute tests from multiple collections."""
+    def execute_multiple(
+        self, ids: list[str], *, run_against: str | None = None
+    ) -> TestRunResult:
+        """Execute tests from multiple collections.
+
+        Pass ``run_against="mocks"`` to run the tests against the
+        collections' mocks only.
+        """
+        _run_against(run_against)
+        body: dict[str, object] = {"collectionIds": ids}
+        if run_against is not None:
+            body["runAgainst"] = run_against
         resp = self._request(
             "POST",
             "/api/v1/api-tester/collections/execute-multiple",
-            json={"collectionIds": ids},
+            json=body,
         )
         return TestRunResult.model_validate(resp.json())
 
@@ -112,19 +141,39 @@ class AsyncCollectionAPI(AsyncAPIBase):
         )
         return Collection.model_validate(resp.json())
 
-    async def execute(self, collection_id: str) -> TestRunResult:
-        """Execute all tests in a collection."""
+    async def execute(
+        self, collection_id: str, *, run_against: str | None = None
+    ) -> TestRunResult:
+        """Execute all tests in a collection.
+
+        Pass ``run_against="mocks"`` to run the tests against the
+        collection's mocks only.
+        """
+        _run_against(run_against)
+        body = {"runAgainst": run_against} if run_against is not None else None
         resp = await self._request(
-            "POST", f"/api/v1/api-tester/collections/{collection_id}/execute"
+            "POST",
+            f"/api/v1/api-tester/collections/{collection_id}/execute",
+            json=body,
         )
         return TestRunResult.model_validate(resp.json())
 
-    async def execute_multiple(self, ids: list[str]) -> TestRunResult:
-        """Execute tests from multiple collections."""
+    async def execute_multiple(
+        self, ids: list[str], *, run_against: str | None = None
+    ) -> TestRunResult:
+        """Execute tests from multiple collections.
+
+        Pass ``run_against="mocks"`` to run the tests against the
+        collections' mocks only.
+        """
+        _run_against(run_against)
+        body: dict[str, object] = {"collectionIds": ids}
+        if run_against is not None:
+            body["runAgainst"] = run_against
         resp = await self._request(
             "POST",
             "/api/v1/api-tester/collections/execute-multiple",
-            json={"collectionIds": ids},
+            json=body,
         )
         return TestRunResult.model_validate(resp.json())
 
