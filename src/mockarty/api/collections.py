@@ -9,6 +9,14 @@ from mockarty.api._base import AsyncAPIBase, SyncAPIBase
 from mockarty.models.common import Collection, TestRunResult
 
 
+def _collection_headers(body: Collection | dict) -> dict[str, str] | None:
+    """Override both client headers for this collection request only."""
+    namespace = body.namespace if isinstance(body, Collection) else body.get("namespace")
+    if not isinstance(namespace, str) or not namespace.strip():
+        return None
+    return {"X-Mockarty-Namespace": namespace, "X-Namespace": namespace}
+
+
 class CollectionAPI(SyncAPIBase):
     """Synchronous Collection API resource."""
 
@@ -53,13 +61,17 @@ class CollectionAPI(SyncAPIBase):
 
     def create(self, collection: Collection | dict) -> Collection:
         """Create a new test collection. Parity: Go Create / Java create."""
-        resp = self._request("POST", "/api/v1/api-tester/collections", json=collection)
+        resp = self._request(
+            "POST", "/api/v1/api-tester/collections", json=collection,
+            headers=_collection_headers(collection),
+        )
         return Collection.model_validate(resp.json())
 
     def update(self, collection_id: str, collection: Collection | dict) -> Collection:
         """Update a collection by ID. Parity: Go Update / Java update."""
         resp = self._request(
-            "PUT", f"/api/v1/api-tester/collections/{collection_id}", json=collection
+            "PUT", f"/api/v1/api-tester/collections/{collection_id}", json=collection,
+            headers=_collection_headers(collection),
         )
         return Collection.model_validate(resp.json())
 
@@ -125,13 +137,17 @@ class AsyncCollectionAPI(AsyncAPIBase):
 
     async def create(self, collection: Collection | dict) -> Collection:
         """Create a new test collection. Parity: Go/Java."""
-        resp = await self._request("POST", "/api/v1/api-tester/collections", json=collection)
+        resp = await self._request(
+            "POST", "/api/v1/api-tester/collections", json=collection,
+            headers=_collection_headers(collection),
+        )
         return Collection.model_validate(resp.json())
 
     async def update(self, collection_id: str, collection: Collection | dict) -> Collection:
         """Update a collection by ID. Parity: Go/Java."""
         resp = await self._request(
-            "PUT", f"/api/v1/api-tester/collections/{collection_id}", json=collection
+            "PUT", f"/api/v1/api-tester/collections/{collection_id}", json=collection,
+            headers=_collection_headers(collection),
         )
         return Collection.model_validate(resp.json())
 
