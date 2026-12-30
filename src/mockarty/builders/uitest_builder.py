@@ -32,6 +32,7 @@ class UITest:
     def __init__(self, name: str, platform: str = "web") -> None:
         self._name = name
         self._platform = platform
+        self._app_id: Optional[str] = None
         self._start_url: Optional[str] = None
         self._actions: list[dict[str, Any]] = []
 
@@ -39,6 +40,11 @@ class UITest:
 
     def platform(self, p: str) -> "UITest":
         self._platform = p
+        return self
+
+    def app_id(self, app_id: str) -> "UITest":
+        """Select an Android package already installed on the test device."""
+        self._app_id = app_id
         return self
 
     def start_url(self, url: str) -> "UITest":
@@ -64,7 +70,7 @@ class UITest:
     # -- navigation ----------------------------------------------------------
 
     def navigate(self, url: str) -> "UITest":
-        return self._add({"type": "navigate", "value": url})
+        return self._add({"type": "navigate", "url": url, "value": url})
 
     def go_back(self) -> "UITest":
         return self._add({"type": "goBack"})
@@ -104,6 +110,25 @@ class UITest:
     def scroll_into_view(self, selector: str) -> "UITest":
         return self._add({"type": "scrollIntoView", "selector": selector})
 
+    def scroll_to(self, x: float, y: float) -> "UITest":
+        """Restore an absolute document offset in CSS pixels."""
+        return self._add({"type": "scroll", "extras": {"x": x, "y": y}})
+
+    def scroll(self, direction: str) -> "UITest":
+        """Reveal content in the given direction on the device."""
+        return self._add({"type": "scroll", "extras": {"direction": direction}})
+
+    def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int) -> "UITest":
+        """Move a finger between two device-pixel coordinates."""
+        return self._add({
+            "type": "swipe",
+            "extras": {"x1": x1, "y1": y1, "x2": x2, "y2": y2, "durationMs": duration_ms},
+        })
+
+    def swipe_direction(self, direction: str) -> "UITest":
+        """Move a finger across the central band of the screen."""
+        return self._add({"type": "swipe", "extras": {"direction": direction}})
+
     def fill(self, selector: str, value: str) -> "UITest":
         return self._add({"type": "fill", "selector": selector, "value": value})
 
@@ -111,7 +136,7 @@ class UITest:
         return self._add({"type": "type", "selector": selector, "value": value})
 
     def press(self, selector: str, key: str) -> "UITest":
-        return self._add({"type": "press", "selector": selector, "value": key})
+        return self._add({"type": "press", "selector": selector, "key": key, "value": key})
 
     def select(self, selector: str, value: str) -> "UITest":
         return self._add({"type": "select", "selector": selector, "value": value})
@@ -193,8 +218,11 @@ class UITest:
                 if a.get("type") == "navigate" and a.get("value"):
                     start = a["value"]
                     break
-        return {"name": self._name, "platform": self._platform,
+        body = {"name": self._name, "platform": self._platform,
                 "startUrl": start or "", "actions": self._actions}
+        if self._app_id:
+            body["appId"] = self._app_id
+        return body
 
     def to_json(self, *, indent: Optional[int] = 2) -> str:
         return json.dumps(self.to_dict(), indent=indent)
