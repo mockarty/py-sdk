@@ -22,7 +22,7 @@ from mockarty.models.generator import (
 from mockarty.models.imports import ImportResult
 from mockarty.models.mock import Mock
 from mockarty.models.recorder import RecorderEntry, RecorderSession
-from mockarty.models.testrun import TestRun
+from mockarty.models.testrun import TestRun as RunResult
 
 
 # ── GeneratorAPI ─────────────────────────────────────────────────────
@@ -1022,7 +1022,7 @@ class TestTestRunAPI:
 
         runs = client.test_runs.list()
         assert len(runs) == 2
-        assert isinstance(runs[0], TestRun)
+        assert isinstance(runs[0], RunResult)
         assert runs[0].status == "passed"
         assert runs[0].total_tests == 10
         assert runs[1].failed_tests == 2
