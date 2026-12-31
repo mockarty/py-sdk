@@ -8,6 +8,8 @@ Demonstrates:
   - Exporting collections
 """
 
+import time
+
 from mockarty import MockartyClient
 
 MOCKARTY_URL = "http://localhost:5770"
@@ -53,14 +55,23 @@ def execute_collection(client: MockartyClient, collection_id: str) -> None:
 def execute_multiple_collections(
     client: MockartyClient, collection_ids: list[str]
 ) -> None:
-    """Run tests from multiple collections in one request."""
+    """Run tests from multiple collections in one request.
+
+    The server queues the combined run and answers 202 with the queued run
+    (``id`` and ``status: "queued"``). Poll ``test_runs.get(run_id)`` until
+    the run leaves queued/running; per-test counts live in the run report.
+    """
     print(f"Executing {len(collection_ids)} collections together")
     # Pass run_against="mocks" to execute the tests against the collections' mocks.
     result = client.collections.execute_multiple(collection_ids)
-    print(f"  Status: {result.status}")
-    print(f"  Total:  {result.total_tests}")
-    print(f"  Passed: {result.passed}")
-    print(f"  Failed: {result.failed}")
+    print(f"  Queued run: {result.id} (status={result.status})")
+
+    status = result.status
+    deadline = time.time() + 60
+    while status in ("queued", "running") and time.time() < deadline:
+        time.sleep(1)
+        status = client.test_runs.get(result.id).status or ""
+    print(f"  Final status: {status}")
 
 
 def view_test_runs(client: MockartyClient) -> None:

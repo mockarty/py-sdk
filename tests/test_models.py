@@ -510,7 +510,7 @@ class TestSaveMockResponse:
         }
         result = SaveMockResponse.model_validate(raw)
         assert result.is_new is True
-        assert result.overwritten is True  # mirror of is_new for back-compat
+        assert result.overwritten is False  # deprecated inverse of is_new
         assert result.success is True
         assert result.id == "mock_1779037659"
         assert result.message == "Mock created successfully"
@@ -550,34 +550,36 @@ class TestSaveMockResponse:
         key must still decode — guards against the fix over-correcting."""
         raw = {"overwritten": True, "mock": {"id": "m1"}}
         result = SaveMockResponse.model_validate(raw)
-        assert result.is_new is True
+        assert result.is_new is False
         assert result.overwritten is True
 
-    def test_deserialize_is_new_false_keeps_both_false(self) -> None:
+    def test_deserialize_is_new_false_means_overwrite(self) -> None:
         raw = {"isNew": False, "mock": {"id": "m1"}}
         result = SaveMockResponse.model_validate(raw)
         assert result.is_new is False
-        assert result.overwritten is False
+        assert result.overwritten is True
 
     def test_conflicting_is_new_and_overwritten_raises(self) -> None:
-        """Sending BOTH the canonical and legacy fields with different
-        values must raise — silent data loss is the exact bug class
-        this fix prevents. Catches the 2026-05-17 code-review finding
-        that the validator previously dropped the legacy value
-        silently when both keys were present."""
+        """Sending BOTH the canonical and legacy fields with values that
+        contradict the inverse relationship must raise — silent data loss is
+        the exact bug class this fix prevents."""
         import pytest
 
-        raw = {"isNew": False, "overwritten": True, "mock": {"id": "m1"}}
+        raw = {"isNew": False, "overwritten": False, "mock": {"id": "m1"}}
+        with pytest.raises(ValueError, match="conflicting"):
+            SaveMockResponse.model_validate(raw)
+        raw = {"isNew": True, "overwritten": True, "mock": {"id": "m1"}}
         with pytest.raises(ValueError, match="conflicting"):
             SaveMockResponse.model_validate(raw)
 
     def test_consistent_both_fields_accepted(self) -> None:
-        """Both keys present and AGREEING should decode cleanly — guards
-        the conflict-detection from over-raising on legacy mirrors."""
-        raw = {"isNew": True, "overwritten": True, "mock": {"id": "m1"}}
+        """Both keys present and consistent (isNew == not overwritten) should
+        decode cleanly — guards the conflict-detection from over-raising on
+        legacy mirrors."""
+        raw = {"isNew": True, "overwritten": False, "mock": {"id": "m1"}}
         result = SaveMockResponse.model_validate(raw)
         assert result.is_new is True
-        assert result.overwritten is True
+        assert result.overwritten is False
 
 
 # ── Common models ─────────────────────────────────────────────────────

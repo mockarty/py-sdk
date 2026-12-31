@@ -159,7 +159,11 @@ class MockAPI(SyncAPIBase):
     def create(
         self, mock: Mock | dict[str, Any], intent: str | None = None
     ) -> SaveMockResponse:
-        """Create a new mock. Returns whether an existing mock was overwritten.
+        """Create a new mock. Returns whether a brand-new record was created.
+
+        The response's ``is_new`` is true when a brand-new mock was created
+        and false when an existing mock with the same id was replaced; the
+        deprecated ``overwritten`` attribute mirrors the inverse.
 
         When a similar mock already exists the server returns HTTP 409
         ``duplicate_entity``. Pass ``intent="create_new"`` to keep both (e.g.

@@ -65,10 +65,12 @@ class CollectionAPI(SyncAPIBase):
     def execute_multiple(
         self, ids: list[str], *, run_against: str | None = None
     ) -> TestRunResult:
-        """Execute tests from multiple collections.
+        """Queue a combined run of multiple collections.
 
-        Pass ``run_against="mocks"`` to run the tests against the
-        collections' mocks only.
+        The server answers 202 with the queued run (``id`` and
+        ``status="queued"``); poll ``test_runs.get(result.id)`` until the
+        run leaves queued/running. Pass ``run_against="mocks"`` to run the
+        tests against the collections' mocks only.
         """
         _run_against(run_against)
         body: dict[str, object] = {"collectionIds": ids}
@@ -161,10 +163,12 @@ class AsyncCollectionAPI(AsyncAPIBase):
     async def execute_multiple(
         self, ids: list[str], *, run_against: str | None = None
     ) -> TestRunResult:
-        """Execute tests from multiple collections.
+        """Queue a combined run of multiple collections.
 
-        Pass ``run_against="mocks"`` to run the tests against the
-        collections' mocks only.
+        The server answers 202 with the queued run (``id`` and
+        ``status="queued"``); poll ``test_runs.get(result.id)`` until the
+        run leaves queued/running. Pass ``run_against="mocks"`` to run the
+        tests against the collections' mocks only.
         """
         _run_against(run_against)
         body: dict[str, object] = {"collectionIds": ids}

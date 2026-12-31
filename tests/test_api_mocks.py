@@ -67,7 +67,7 @@ class TestMockAPICreate:
             return_value=httpx.Response(
                 200,
                 json={
-                    "overwritten": False,
+                    "isNew": True,
                     "mock": {
                         "id": "new-mock",
                         "http": {"route": "/test", "httpMethod": "GET"},
@@ -85,6 +85,7 @@ class TestMockAPICreate:
         result = client.mocks.create(mock)
 
         assert isinstance(result, SaveMockResponse)
+        assert result.is_new is True
         assert result.overwritten is False
         assert result.mock.id == "new-mock"
 
@@ -132,18 +133,19 @@ class TestMockAPICreate:
 
     @respx.mock
     def test_create_returns_overwritten(self, client: MockartyClient) -> None:
-        """Server indicates when an existing mock was overwritten."""
+        """isNew=false on the wire means an existing mock was replaced."""
         respx.post("http://localhost:5770/api/v1/mocks").mock(
             return_value=httpx.Response(
                 200,
                 json={
-                    "overwritten": True,
+                    "isNew": False,
                     "mock": {"id": "existing"},
                 },
             )
         )
 
         result = client.mocks.create({"id": "existing"})
+        assert result.is_new is False
         assert result.overwritten is True
 
 

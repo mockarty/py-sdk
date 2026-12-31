@@ -304,7 +304,7 @@ class SaveMockResponse(BaseModel):
           "id":      "<mock-id>",
           "name":    "...", "method": "...", ...   # flat mock fields (new)
           "mock":    {...full mock...},            # deprecated wrapper (kept)
-          "isNew":   <true|false>,   # true = an existing mock was replaced
+          "isNew":   <true|false>,   # true = a brand-new mock was created
           "success": true,
           "message": "Mock created successfully"
         }
@@ -313,23 +313,24 @@ class SaveMockResponse(BaseModel):
     from the top-level fields, so it parses both the legacy wrapped shape and a
     future flat-only server.
 
-    The server's ``isNew`` field is semantically *"was overwrite"* — it
-    is true when an existing record was replaced. The legacy field name
-    ``overwritten`` was never emitted by the server (carried over from
-    an internal draft model), so older SDKs silently saw ``False`` for
-    real overwrites. We bind to ``isNew`` as the canonical wire name
-    and surface ``overwritten`` as a populated mirror so existing call
-    sites keep working. Surfaced 2026-05-17 by the live SDK demo (same
-    bug class fixed in java-sdk ``28be56e`` and go-sdk this date).
+    ``isNew`` follows the admin's meaning (server fix MOCK-41, 2026-07-13):
+    true when the call created a brand-new mock, false when it replaced an
+    existing mock with the same id. The deprecated ``overwritten`` attribute
+    is its inverse (true = an existing mock was replaced) and is derived by
+    the after-validator, so existing call sites that read "was overwrite"
+    keep getting the right value. A legacy wire shape carrying only
+    ``overwritten`` (never emitted by the admin) is still accepted and read
+    as the "was overwrite" flag directly.
     """
 
     mock: Mock = Field(default_factory=Mock)
     id: Optional[str] = None
     message: Optional[str] = None
     is_new: bool = Field(False, alias="isNew")
-    # ``overwritten`` mirrors ``is_new`` after model_validate so legacy
-    # callers don't have to update their reads. Populated by the
-    # validator below; on input we also accept it as a legacy alias.
+    # ``overwritten`` is the deprecated inverse of ``is_new`` (true = an
+    # existing mock was replaced), derived after model_validate so legacy
+    # callers that read "was overwrite" keep the right value. On input it is
+    # still accepted as the legacy alias.
     overwritten: bool = False
     success: bool = False
 
@@ -339,20 +340,16 @@ class SaveMockResponse(BaseModel):
     @classmethod
     def _accept_legacy_overwritten(cls, data: Any) -> Any:
         """Reconcile the canonical ``isNew`` field with the legacy
-        ``overwritten`` alias. Resolution rules:
+        ``overwritten`` alias. ``isNew`` is true for a brand-new mock and
+        false when an existing mock with the same id was replaced; the legacy
+        ``overwritten`` flag is its inverse. Resolution rules:
 
-        * Only ``overwritten`` present → promoted to ``isNew``.
+        * Only ``overwritten`` present → ``isNew = not overwritten``.
         * Only ``isNew`` (or snake-case ``is_new``) present → kept as-is.
-        * Both present with the same value → kept as-is (no-op).
-        * Both present with conflicting values → raise ``ValueError``
-          so the caller learns about the wire-shape inconsistency
-          instead of silently dropping the legacy value.
-
-        Without this validator, a caller passing
-        ``{"isNew": False, "overwritten": True}`` would silently get
-        ``False`` (because the after-validator mirrors ``is_new`` onto
-        ``overwritten``). That kind of silent data loss is exactly the
-        bug class this SDK fix is supposed to prevent.
+        * Both present and consistent (``isNew == not overwritten``) → kept.
+        * Both present and inconsistent → raise ``ValueError`` so the caller
+          learns about the wire-shape inconsistency instead of silently
+          dropping the legacy value.
         """
         if not isinstance(data, dict):
             return data
@@ -380,18 +377,21 @@ class SaveMockResponse(BaseModel):
         legacy_present = "overwritten" in data
         if canonical_key is None and legacy_present:
             data = dict(data)
-            data["isNew"] = bool(data["overwritten"])
+            data["isNew"] = not bool(data["overwritten"])
         elif canonical_key is not None and legacy_present:
-            if bool(data[canonical_key]) != bool(data["overwritten"]):
+            # Legacy ``overwritten`` is the inverse of the canonical isNew:
+            # isNew=true pairs with overwritten=false, isNew=false with
+            # overwritten=true.
+            if bool(data[canonical_key]) == bool(data["overwritten"]):
                 raise ValueError(
                     f"SaveMockResponse received conflicting fields: "
                     f"{canonical_key}={data[canonical_key]!r} but "
-                    f"overwritten={data['overwritten']!r}. Use only "
-                    f"{canonical_key} — overwritten is a deprecated alias."
+                    f"overwritten={data['overwritten']!r} "
+                    f"(overwritten is the deprecated inverse of {canonical_key})."
                 )
         return data
 
     @model_validator(mode="after")
     def _mirror_is_new_to_overwritten(self) -> "SaveMockResponse":
-        self.overwritten = self.is_new
+        self.overwritten = not self.is_new
         return self
