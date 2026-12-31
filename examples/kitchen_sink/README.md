@@ -37,12 +37,6 @@ python kitchen_sink/main.py
 Verified live: `kitchen-sink: ok` end-to-end against a running
 testbackend. All steps green, ~150 ms total.
 
-## Why a subdir?
-
-`kitchen_sink/` is its own directory (`main.py` inside) so Python
-doesn't pull `examples/collections.py` into `sys.path` when running
-the script — a Py-specific gotcha that doesn't hit the Go layout.
-
 ## Environment variables
 
 Same matrix as the Go SDK kitchen_sink — `TESTBACKEND_URL`,
