@@ -36,7 +36,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[test]"
-      - run: pytest -v --tb=short -o faulthandler_timeout=60
+      # Keep a stuck test inside the step timeout so the runner can still
+      # upload diagnostics and finish the job. Bound memory on small runners.
+      - name: Run tests with bounded time and memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          ulimit -v 4194304
+          timeout --signal=INT --kill-after=20s 300s \
+            python -u -m pytest -q --tb=short --durations=10 -o faulthandler_timeout=45
 
   build:
     runs-on: ubuntu-latest
