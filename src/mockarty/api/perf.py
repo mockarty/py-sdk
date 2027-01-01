@@ -146,7 +146,9 @@ class PerfAPI(SyncAPIBase):
     def run_collection(self, request: dict[str, Any]) -> dict[str, Any]:
         """Run a performance test from a collection."""
         resp = self._request(
-            "POST", "/api/v1/perf/run-collection", json=request,
+            "POST",
+            "/api/v1/perf/run-collection",
+            json=request,
             headers=_collection_headers(request),
         )
         return resp.json()
@@ -283,7 +285,9 @@ class AsyncPerfAPI(AsyncAPIBase):
     async def run_collection(self, request: dict[str, Any]) -> dict[str, Any]:
         """Run a performance test from a collection."""
         resp = await self._request(
-            "POST", "/api/v1/perf/run-collection", json=request,
+            "POST",
+            "/api/v1/perf/run-collection",
+            json=request,
             headers=_collection_headers(request),
         )
         return resp.json()
