@@ -17,13 +17,13 @@
 ## Installation
 
 ```bash
-python -m pip install 'mockarty==0.4.0rc1'
+python -m pip install 'mockarty==0.4.0'
 ```
 
-This command pins the published 0.4 preview. For async HTTP/2 support, use the same version with the async extra.
+For async HTTP/2 support, use the same version with the async extra.
 
 ```bash
-python -m pip install 'mockarty[async]==0.4.0rc1'
+python -m pip install 'mockarty[async]==0.4.0'
 ```
 
 ## Quick Start
@@ -304,7 +304,7 @@ client.external_runs.report(case_name="my case", auto_create=True, status="passe
 For WebSocket support:
 
 ```bash
-python -m pip install "mockarty[protocols]==0.4.0rc1"
+python -m pip install "mockarty[protocols]==0.4.0"
 ```
 
 Full cross-language reference (Python / Go / Java side-by-side, every
@@ -382,7 +382,7 @@ Use a disposable Space with write access. For a local CLI instance started with 
 Install the test extras. The pytest plugin registers both fixtures automatically. Save the example as `test_sample.py`.
 
 ```bash
-python -m pip install 'mockarty[test]==0.4.0rc1'
+python -m pip install 'mockarty[test]==0.4.0'
 python -m pytest test_sample.py
 ```
 
@@ -465,7 +465,7 @@ suites run through Mockarty with **zero refactor**. Three usage styles
 work in the same project, in the same test file, mixed freely:
 
 ```bash
-python -m pip install 'mockarty[allure]==0.4.0rc1'   # pulls in allure-pytest 2.13+
+python -m pip install 'mockarty[allure]==0.4.0'   # pulls in allure-pytest 2.13+
 ```
 
 1.  **Pure Allure** — your existing code:
