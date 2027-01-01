@@ -292,7 +292,7 @@ from mockarty.models.testplan import (
 from mockarty.models.testrun import TestRun
 from mockarty.models.undefined import UndefinedRequest
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [  # noqa: RUF022 - grouped by public API domain for discoverability
     # Clients
