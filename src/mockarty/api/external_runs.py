@@ -260,8 +260,8 @@ class ExternalRunsAPI(SyncAPIBase):
     ) -> dict[str, Any]:
         """Persist a synthetic case run from an external test framework.
 
-        Returns the JSON envelope from the server: ``run_id``, ``case_id``,
-        ``case_name``, ``namespace``, ``status``, ``url``, ``resolved``.
+        Returns the JSON envelope from the server: ``runId``, ``caseId``,
+        ``caseName``, ``namespace``, ``status``, ``url``, ``resolved``.
 
         Defaults are tuned for the 80% case: pass ``case_id`` (UUID) or
         ``case_name`` plus ``status`` and the rest is optional.

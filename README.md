@@ -17,13 +17,13 @@
 ## Installation
 
 ```bash
-pip install mockarty
+python -m pip install 'mockarty==0.4.0rc1'
 ```
 
-For async HTTP/2 support:
+This command pins the published 0.4 preview. For async HTTP/2 support, use the same version with the async extra.
 
 ```bash
-pip install mockarty[async]
+python -m pip install 'mockarty[async]==0.4.0rc1'
 ```
 
 ## Quick Start
@@ -298,13 +298,13 @@ gql = GraphQLClient("http://app/graphql", recorder=rec)
 gql.execute("query GetUser { user { id } }")
 
 # At test finish, push the captured timeline:
-client.external_runs().report(case_name="my case", status="passed", steps=rec.steps())
+client.external_runs.report(case_name="my case", auto_create=True, status="passed", steps=rec.steps())
 ```
 
 For WebSocket support:
 
 ```bash
-pip install "mockarty[protocols]"
+python -m pip install "mockarty[protocols]==0.4.0rc1"
 ```
 
 Full cross-language reference (Python / Go / Java side-by-side, every
@@ -465,7 +465,7 @@ suites run through Mockarty with **zero refactor**. Three usage styles
 work in the same project, in the same test file, mixed freely:
 
 ```bash
-pip install mockarty[allure]   # pulls in allure-pytest 2.13+
+python -m pip install 'mockarty[allure]==0.4.0rc1'   # pulls in allure-pytest 2.13+
 ```
 
 1.  **Pure Allure** — your existing code:
